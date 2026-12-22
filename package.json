@@ -1,0 +1,21 @@
+{
+  "name": "cua-preview-mcp",
+  "version": "0.1.0",
+  "description": "Live preview window + agent pointer for cua-driver, as a transparent MCP stdio proxy",
+  "bin": {
+    "cua-preview-mcp": "cua-preview-mcp.js"
+  },
+  "files": [
+    "cua-preview-mcp.js",
+    "cua-preview.exe",
+    "cua-preview.cs",
+    "build.ps1",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "powershell -ExecutionPolicy Bypass -File build.ps1"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
