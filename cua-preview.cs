@@ -359,13 +359,14 @@ class PreviewForm : Form
             }
         }
 
-        // arrowhead-only pointer: a rounded dart pointing right, apex at the pointer position
+        // arrowhead-only pointer: classic cursor head with a concave tail notch, no stem, apex at pointer position
         PointF[] dart = new PointF[] {
             new PointF(px, py),
-            new PointF(px - 30f, py - 21f),
-            new PointF(px - 25f, py + 25f)
+            new PointF(px - 25f, py - 17f),
+            new PointF(px - 19.5f, py + 0.5f),
+            new PointF(px - 23f, py + 18f)
         };
-        float[] radii = new float[] { 4.5f, 10.5f, 10.5f };
+        float[] radii = new float[] { 4.2f, 6.2f, 3.4f, 6.2f };
         using (GraphicsPath dartPath = RoundedPolygon(dart, radii))
         {
             // soft drop shadow (two translated fills)
