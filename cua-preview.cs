@@ -359,99 +359,57 @@ class PreviewForm : Form
             }
         }
 
-        // arrowhead-only pointer: classic cursor head with a concave tail notch, no stem, apex at pointer position
-        PointF[] dart = new PointF[] {
-            new PointF(px, py),
-            new PointF(px - 25f, py - 17f),
-            new PointF(px - 19.5f, py + 0.5f),
-            new PointF(px - 23f, py + 18f)
+        // arrowhead pointer: classic cursor arrow without the stem (tail notch kept), tip at pointer position
+        PointF[] basePts = new PointF[] {
+            new PointF(0f, 0f), new PointF(0f, 18f), new PointF(4.4f, 14f), new PointF(12.7f, 12.6f)
         };
-        float[] radii = new float[] { 4.2f, 6.2f, 3.4f, 6.2f };
-        using (GraphicsPath dartPath = RoundedPolygon(dart, radii))
+        float s = 1.25f;
+        PointF[] pts = new PointF[basePts.Length];
+        for (int i = 0; i < basePts.Length; i++) pts[i] = new PointF(px + basePts[i].X * s, py + basePts[i].Y * s);
+
+        // soft cyan outer glow
+        using (Pen glow = new Pen(Color.FromArgb(46, 110, 232, 255), 11f))
         {
-            // soft drop shadow (two translated fills)
-            using (GraphicsPath sh1 = (GraphicsPath)dartPath.Clone())
-            {
-                using (Matrix m = new Matrix())
-                {
-                    m.Translate(1.8f, 3.0f);
-                    sh1.Transform(m);
-                }
-                using (SolidBrush sb = new SolidBrush(Color.FromArgb(24, 0, 0, 0)))
-                    g.FillPath(sb, sh1);
-            }
-            using (GraphicsPath sh2 = (GraphicsPath)dartPath.Clone())
-            {
-                using (Matrix m = new Matrix())
-                {
-                    m.Translate(1.0f, 1.8f);
-                    sh2.Transform(m);
-                }
-                using (SolidBrush sb = new SolidBrush(Color.FromArgb(36, 0, 0, 0)))
-                    g.FillPath(sb, sh2);
-            }
-            // soft cyan outer glow
-            using (Pen glow1 = new Pen(Color.FromArgb(28, 110, 232, 255), 13f))
-            using (Pen glow2 = new Pen(Color.FromArgb(46, 110, 232, 255), 7f))
-            {
-                glow1.LineJoin = LineJoin.Round;
-                glow2.LineJoin = LineJoin.Round;
-                g.DrawPath(glow1, dartPath);
-                g.DrawPath(glow2, dartPath);
-            }
-            // white rounded outline
-            using (Pen outline = new Pen(Color.White, 4.2f))
-            {
-                outline.LineJoin = LineJoin.Round;
-                g.DrawPath(outline, dartPath);
-            }
-            // glossy gradient fill
-            using (LinearGradientBrush body = new LinearGradientBrush(
-                new PointF(px - 30f, py - 21f), new PointF(px, py + 25f),
-                Color.FromArgb(255, 190, 250, 255), Color.FromArgb(255, 8, 146, 224)))
-            {
-                body.SetSigmaBellShape(0.34f);
-                g.FillPath(body, dartPath);
-            }
-            // subtle inner top sheen (clipped to the shape)
-            g.SetClip(dartPath);
-            using (LinearGradientBrush hlb = new LinearGradientBrush(
-                new PointF(px - 28f, py - 20f), new PointF(px - 10f, py + 4f),
-                Color.FromArgb(150, 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
-            {
-                g.FillEllipse(hlb, px - 27f, py - 18f, 15f, 9f);
-            }
-            g.ResetClip();
+            glow.LineJoin = LineJoin.Round;
+            g.DrawPolygon(glow, pts);
         }
+        // soft drop shadow (a few translucent offset strokes)
+        using (Pen sh1 = new Pen(Color.FromArgb(26, 0, 0, 0), 8.5f))
+        using (Pen sh2 = new Pen(Color.FromArgb(40, 0, 0, 0), 4.6f))
+        {
+            sh1.LineJoin = LineJoin.Round; sh2.LineJoin = LineJoin.Round;
+            g.DrawPolygon(sh1, Offset(pts, 1.8f, 3.0f));
+            g.DrawPolygon(sh2, Offset(pts, 1.2f, 2.0f));
+        }
+        // white rounded outline
+        using (Pen outline = new Pen(Color.White, 3.8f))
+        {
+            outline.LineJoin = LineJoin.Round;
+            g.DrawPolygon(outline, pts);
+        }
+        // glossy gradient fill
+        using (LinearGradientBrush fill = new LinearGradientBrush(
+            new PointF(px, py), new PointF(px + 19f, py + 26f),
+            Color.FromArgb(255, 160, 248, 255), Color.FromArgb(255, 8, 146, 224)))
+        {
+            fill.SetSigmaBellShape(0.35f);
+            g.FillPolygon(fill, pts);
+        }
+        // specular highlight
+        using (SolidBrush hl = new SolidBrush(Color.FromArgb(175, 255, 255, 255)))
+            g.FillEllipse(hl, px + 3.0f, py + 3.2f, 3.0f, 7.8f);
+        // tiny tip dot
+        using (SolidBrush tip = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
+            g.FillEllipse(tip, px - 0.5f, py - 0.5f, 3.0f, 3.0f);
 
         g.SmoothingMode = SmoothingMode.Default;
     }
 
-    static GraphicsPath RoundedPolygon(PointF[] p, float[] radii)
+    static PointF[] Offset(PointF[] p, float dx, float dy)
     {
-        int n = p.Length;
-        PointF[] A = new PointF[n];
-        PointF[] B = new PointF[n];
-        for (int i = 0; i < n; i++)
-        {
-            PointF prev = p[(i + n - 1) % n], cur = p[i], next = p[(i + 1) % n];
-            float v1x = prev.X - cur.X, v1y = prev.Y - cur.Y;
-            float l1 = (float)Math.Sqrt(v1x * v1x + v1y * v1y); v1x /= l1; v1y /= l1;
-            float v2x = next.X - cur.X, v2y = next.Y - cur.Y;
-            float l2 = (float)Math.Sqrt(v2x * v2x + v2y * v2y); v2x /= l2; v2y /= l2;
-            float rr = Math.Min(radii[i], Math.Min(l1, l2) * 0.45f);
-            A[i] = new PointF(cur.X + v1x * rr, cur.Y + v1y * rr);
-            B[i] = new PointF(cur.X + v2x * rr, cur.Y + v2y * rr);
-        }
-        GraphicsPath path = new GraphicsPath();
-        path.StartFigure();
-        for (int i = 0; i < n; i++)
-        {
-            path.AddBezier(A[i], p[i], p[i], B[i]);
-            path.AddLine(B[i], A[(i + 1) % n]);
-        }
-        path.CloseFigure();
-        return path;
+        PointF[] q = new PointF[p.Length];
+        for (int i = 0; i < p.Length; i++) q[i] = new PointF(p[i].X + dx, p[i].Y + dy);
+        return q;
     }
 
     void RefreshOverlay()
