@@ -353,58 +353,51 @@ class PreviewForm : Form
             }
         }
 
-        // arrow shape (tip at 0,0)
-        PointF[] basePts = new PointF[] {
-            new PointF(0f, 0f), new PointF(0f, 18f), new PointF(4.4f, 14f), new PointF(7.7f, 21f),
-            new PointF(10.6f, 19.6f), new PointF(7.4f, 12.6f), new PointF(12.7f, 12.6f)
-        };
-        float s = 1.25f;
-        PointF[] pts = new PointF[basePts.Length];
-        for (int i = 0; i < basePts.Length; i++) pts[i] = new PointF(px + basePts[i].X * s, py + basePts[i].Y * s);
-
-        // soft cyan outer glow
-        using (Pen glow = new Pen(Color.FromArgb(46, 110, 232, 255), 11f))
+        // rounded head-only pointer: a glossy candy bubble centered on the pointer position
+        float pr = 11.5f;
+        // drop shadow (two soft layers)
+        using (SolidBrush sh1 = new SolidBrush(Color.FromArgb(24, 0, 0, 0)))
+            g.FillEllipse(sh1, px - pr - 2.2f + 1.8f, py - pr - 2.2f + 3.2f, (pr + 2.2f) * 2, (pr + 2.2f) * 2);
+        using (SolidBrush sh2 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
+            g.FillEllipse(sh2, px - pr - 1.0f + 1.2f, py - pr - 1.0f + 2.0f, (pr + 1.0f) * 2, (pr + 1.0f) * 2);
+        // soft outer glow (radial gradient)
+        using (GraphicsPath gp = new GraphicsPath())
         {
-            glow.LineJoin = LineJoin.Round;
-            g.DrawPolygon(glow, pts);
+            float gr = pr + 6.5f;
+            gp.AddEllipse(px - gr, py - gr, gr * 2, gr * 2);
+            using (PathGradientBrush pgb = new PathGradientBrush(gp))
+            {
+                pgb.CenterPoint = new PointF(px, py);
+                pgb.CenterColor = Color.FromArgb(105, 110, 232, 255);
+                pgb.SurroundColors = new Color[] { Color.FromArgb(0, 110, 232, 255) };
+                g.FillPath(pgb, gp);
+            }
         }
-        // soft drop shadow (a few translucent offset strokes)
-        using (Pen sh1 = new Pen(Color.FromArgb(26, 0, 0, 0), 8.5f))
-        using (Pen sh2 = new Pen(Color.FromArgb(40, 0, 0, 0), 4.6f))
+        // white rim
+        using (SolidBrush rim = new SolidBrush(Color.White))
+            g.FillEllipse(rim, px - pr - 2.0f, py - pr - 2.0f, (pr + 2.0f) * 2, (pr + 2.0f) * 2);
+        // glossy gradient body
+        using (LinearGradientBrush body = new LinearGradientBrush(
+            new PointF(px - pr, py - pr), new PointF(px + pr, py + pr),
+            Color.FromArgb(255, 190, 250, 255), Color.FromArgb(255, 8, 146, 224)))
         {
-            sh1.LineJoin = LineJoin.Round; sh2.LineJoin = LineJoin.Round;
-            g.DrawPolygon(sh1, Offset(pts, 1.8f, 3.0f));
-            g.DrawPolygon(sh2, Offset(pts, 1.2f, 2.0f));
+            body.SetSigmaBellShape(0.34f);
+            g.FillEllipse(body, px - pr, py - pr, pr * 2, pr * 2);
         }
-        // white rounded outline
-        using (Pen outline = new Pen(Color.White, 3.8f))
+        // inner top-left sheen
+        using (GraphicsPath hlPath = new GraphicsPath())
         {
-            outline.LineJoin = LineJoin.Round;
-            g.DrawPolygon(outline, pts);
+            hlPath.AddEllipse(px - pr * 0.62f, py - pr * 0.70f, pr * 0.86f, pr * 0.52f);
+            using (LinearGradientBrush hlb = new LinearGradientBrush(
+                new PointF(px - pr * 0.62f, py - pr * 0.70f), new PointF(px - pr * 0.05f, py - pr * 0.15f),
+                Color.FromArgb(215, 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
+                g.FillPath(hlb, hlPath);
         }
-        // glossy gradient fill
-        using (LinearGradientBrush fill = new LinearGradientBrush(
-            new PointF(px, py), new PointF(px + 19f, py + 26f),
-            Color.FromArgb(255, 160, 248, 255), Color.FromArgb(255, 8, 146, 224)))
-        {
-            fill.SetSigmaBellShape(0.35f);
-            g.FillPolygon(fill, pts);
-        }
-        // specular highlight
-        using (SolidBrush hl = new SolidBrush(Color.FromArgb(175, 255, 255, 255)))
-            g.FillEllipse(hl, px + 3.0f, py + 3.2f, 3.0f, 7.8f);
-        // tiny tip dot
-        using (SolidBrush tip = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
-            g.FillEllipse(tip, px - 0.5f, py - 0.5f, 3.0f, 3.0f);
+        // tiny lower-right sparkle dot
+        using (SolidBrush dot = new SolidBrush(Color.FromArgb(130, 255, 255, 255)))
+            g.FillEllipse(dot, px + pr * 0.30f, py + pr * 0.32f, pr * 0.24f, pr * 0.24f);
 
         g.SmoothingMode = SmoothingMode.Default;
-    }
-
-    static PointF[] Offset(PointF[] p, float dx, float dy)
-    {
-        PointF[] q = new PointF[p.Length];
-        for (int i = 0; i < p.Length; i++) q[i] = new PointF(p[i].X + dx, p[i].Y + dy);
-        return q;
     }
 
     void RefreshOverlay()
