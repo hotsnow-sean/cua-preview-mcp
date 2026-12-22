@@ -194,6 +194,7 @@ class PreviewForm : Form
     IntPtr src;
     IntPtr thumb = IntPtr.Zero;
     double aspect;
+    double srcW = 1, srcH = 1;
     int longEdge;
     string srcTitle = "";
     bool showBar = false;
@@ -244,6 +245,7 @@ class PreviewForm : Form
         if (GetWindowRect(src, out r))
         {
             double w = Math.Max(1, r.Right - r.Left), h = Math.Max(1, r.Bottom - r.Top);
+            srcW = w; srcH = h;
             aspect = w / h;
             ClientSize = ComputeSize(edge);
         }
@@ -284,9 +286,13 @@ class PreviewForm : Form
 
     Size ComputeSize(int edgeArg)
     {
+        double edge = edgeArg;
+        // never upscale past the source window's native pixel size
+        double nativeLong = Math.Max(srcW, srcH);
+        if (nativeLong > 0 && edge > nativeLong) edge = nativeLong;
         int w, h;
-        if (aspect >= 1.0) { w = edgeArg; h = (int)Math.Round(edgeArg / aspect); }
-        else { h = edgeArg; w = (int)Math.Round(edgeArg * aspect); }
+        if (aspect >= 1.0) { w = (int)Math.Round(edge); h = (int)Math.Round(edge / aspect); }
+        else { h = (int)Math.Round(edge); w = (int)Math.Round(edge * aspect); }
         return new Size(Math.Max(80, w), Math.Max(60, h));
     }
 
@@ -353,51 +359,98 @@ class PreviewForm : Form
             }
         }
 
-        // rounded head-only pointer: a glossy candy bubble centered on the pointer position
-        float pr = 11.5f;
-        // drop shadow (two soft layers)
-        using (SolidBrush sh1 = new SolidBrush(Color.FromArgb(24, 0, 0, 0)))
-            g.FillEllipse(sh1, px - pr - 2.2f + 1.8f, py - pr - 2.2f + 3.2f, (pr + 2.2f) * 2, (pr + 2.2f) * 2);
-        using (SolidBrush sh2 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-            g.FillEllipse(sh2, px - pr - 1.0f + 1.2f, py - pr - 1.0f + 2.0f, (pr + 1.0f) * 2, (pr + 1.0f) * 2);
-        // soft outer glow (radial gradient)
-        using (GraphicsPath gp = new GraphicsPath())
+        // arrowhead-only pointer: a rounded dart pointing right, apex at the pointer position
+        PointF[] dart = new PointF[] {
+            new PointF(px, py),
+            new PointF(px - 30f, py - 21f),
+            new PointF(px - 25f, py + 25f)
+        };
+        float[] radii = new float[] { 4.5f, 10.5f, 10.5f };
+        using (GraphicsPath dartPath = RoundedPolygon(dart, radii))
         {
-            float gr = pr + 6.5f;
-            gp.AddEllipse(px - gr, py - gr, gr * 2, gr * 2);
-            using (PathGradientBrush pgb = new PathGradientBrush(gp))
+            // soft drop shadow (two translated fills)
+            using (GraphicsPath sh1 = (GraphicsPath)dartPath.Clone())
             {
-                pgb.CenterPoint = new PointF(px, py);
-                pgb.CenterColor = Color.FromArgb(105, 110, 232, 255);
-                pgb.SurroundColors = new Color[] { Color.FromArgb(0, 110, 232, 255) };
-                g.FillPath(pgb, gp);
+                using (Matrix m = new Matrix())
+                {
+                    m.Translate(1.8f, 3.0f);
+                    sh1.Transform(m);
+                }
+                using (SolidBrush sb = new SolidBrush(Color.FromArgb(24, 0, 0, 0)))
+                    g.FillPath(sb, sh1);
             }
-        }
-        // white rim
-        using (SolidBrush rim = new SolidBrush(Color.White))
-            g.FillEllipse(rim, px - pr - 2.0f, py - pr - 2.0f, (pr + 2.0f) * 2, (pr + 2.0f) * 2);
-        // glossy gradient body
-        using (LinearGradientBrush body = new LinearGradientBrush(
-            new PointF(px - pr, py - pr), new PointF(px + pr, py + pr),
-            Color.FromArgb(255, 190, 250, 255), Color.FromArgb(255, 8, 146, 224)))
-        {
-            body.SetSigmaBellShape(0.34f);
-            g.FillEllipse(body, px - pr, py - pr, pr * 2, pr * 2);
-        }
-        // inner top-left sheen
-        using (GraphicsPath hlPath = new GraphicsPath())
-        {
-            hlPath.AddEllipse(px - pr * 0.62f, py - pr * 0.70f, pr * 0.86f, pr * 0.52f);
+            using (GraphicsPath sh2 = (GraphicsPath)dartPath.Clone())
+            {
+                using (Matrix m = new Matrix())
+                {
+                    m.Translate(1.0f, 1.8f);
+                    sh2.Transform(m);
+                }
+                using (SolidBrush sb = new SolidBrush(Color.FromArgb(36, 0, 0, 0)))
+                    g.FillPath(sb, sh2);
+            }
+            // soft cyan outer glow
+            using (Pen glow1 = new Pen(Color.FromArgb(28, 110, 232, 255), 13f))
+            using (Pen glow2 = new Pen(Color.FromArgb(46, 110, 232, 255), 7f))
+            {
+                glow1.LineJoin = LineJoin.Round;
+                glow2.LineJoin = LineJoin.Round;
+                g.DrawPath(glow1, dartPath);
+                g.DrawPath(glow2, dartPath);
+            }
+            // white rounded outline
+            using (Pen outline = new Pen(Color.White, 4.2f))
+            {
+                outline.LineJoin = LineJoin.Round;
+                g.DrawPath(outline, dartPath);
+            }
+            // glossy gradient fill
+            using (LinearGradientBrush body = new LinearGradientBrush(
+                new PointF(px - 30f, py - 21f), new PointF(px, py + 25f),
+                Color.FromArgb(255, 190, 250, 255), Color.FromArgb(255, 8, 146, 224)))
+            {
+                body.SetSigmaBellShape(0.34f);
+                g.FillPath(body, dartPath);
+            }
+            // subtle inner top sheen (clipped to the shape)
+            g.SetClip(dartPath);
             using (LinearGradientBrush hlb = new LinearGradientBrush(
-                new PointF(px - pr * 0.62f, py - pr * 0.70f), new PointF(px - pr * 0.05f, py - pr * 0.15f),
-                Color.FromArgb(215, 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
-                g.FillPath(hlb, hlPath);
+                new PointF(px - 28f, py - 20f), new PointF(px - 10f, py + 4f),
+                Color.FromArgb(150, 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
+            {
+                g.FillEllipse(hlb, px - 27f, py - 18f, 15f, 9f);
+            }
+            g.ResetClip();
         }
-        // tiny lower-right sparkle dot
-        using (SolidBrush dot = new SolidBrush(Color.FromArgb(130, 255, 255, 255)))
-            g.FillEllipse(dot, px + pr * 0.30f, py + pr * 0.32f, pr * 0.24f, pr * 0.24f);
 
         g.SmoothingMode = SmoothingMode.Default;
+    }
+
+    static GraphicsPath RoundedPolygon(PointF[] p, float[] radii)
+    {
+        int n = p.Length;
+        PointF[] A = new PointF[n];
+        PointF[] B = new PointF[n];
+        for (int i = 0; i < n; i++)
+        {
+            PointF prev = p[(i + n - 1) % n], cur = p[i], next = p[(i + 1) % n];
+            float v1x = prev.X - cur.X, v1y = prev.Y - cur.Y;
+            float l1 = (float)Math.Sqrt(v1x * v1x + v1y * v1y); v1x /= l1; v1y /= l1;
+            float v2x = next.X - cur.X, v2y = next.Y - cur.Y;
+            float l2 = (float)Math.Sqrt(v2x * v2x + v2y * v2y); v2x /= l2; v2y /= l2;
+            float rr = Math.Min(radii[i], Math.Min(l1, l2) * 0.45f);
+            A[i] = new PointF(cur.X + v1x * rr, cur.Y + v1y * rr);
+            B[i] = new PointF(cur.X + v2x * rr, cur.Y + v2y * rr);
+        }
+        GraphicsPath path = new GraphicsPath();
+        path.StartFigure();
+        for (int i = 0; i < n; i++)
+        {
+            path.AddBezier(A[i], p[i], p[i], B[i]);
+            path.AddLine(B[i], A[(i + 1) % n]);
+        }
+        path.CloseFigure();
+        return path;
     }
 
     void RefreshOverlay()

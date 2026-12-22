@@ -29,6 +29,7 @@ function argVal(name, def) {
 
 const noPreview = argv.includes('--no-preview');
 const idleMs = parseInt(argVal('--idle-ms', process.env.CUA_PREVIEW_IDLE_MS || '180000'), 10) || 180000;
+const previewEdge = String(Math.max(240, Math.min(720, parseInt(argVal('--edge', process.env.CUA_PREVIEW_EDGE || '360'), 10) || 360)));
 
 function defaultDriver() {
   const cands = [];
@@ -204,7 +205,7 @@ function ensurePreview(hwnd) {
   } else {
     let proc;
     try {
-      proc = spawn(previewExe, ['watch', key, '720', '--port', String(PREVIEW_PORT_BASE)], { detached: true, stdio: 'ignore', windowsHide: false });
+      proc = spawn(previewExe, ['watch', key, previewEdge, '--port', String(PREVIEW_PORT_BASE)], { detached: true, stdio: 'ignore', windowsHide: false });
       proc.unref();
     } catch (err) { log('spawn preview failed: ' + err.message); return Promise.resolve(null); }
     e = { proc, port: null, lastUsed: Date.now(), pending: null };
